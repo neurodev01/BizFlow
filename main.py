@@ -1,36 +1,46 @@
-from db import add_transaction, view_transactions, get_transactions_by_month, get_balance
-import pyfiglet 
+from transactions.transaction_service import add_transaction_manually
+from CLI import show_cli
+from transactions.transaction_service import view_all_transactions, view_transaction_by_month, get_statistics_by_month
 
-print()
-ascii_banner = pyfiglet.figlet_format("BizFlow", font = "rowancap")
-print(ascii_banner)
+show_cli()
 
 while True:
     print("----------------------------------------------")
-    print("Welcome to BizFlow! Please select an option:")
-    print("1. Add a transaction")
-    print("2. View all transactions")
-    print("3. View transactions by month")
-    print("4. Balance")
-    print("5. Exit")
+    print('Please select an option:')
+    print('1.          Add a transaction\n2.      View all transactions\n3. View transactions by month\n4.    Get statistics by month\n5.                       Exit')
 
-    choice = input("Enter your choice (1, 2, 3, or 4): ")
+
+    choice = input("Enter your choice: ")
     match choice:
         case '1':
-            date = input("Enter the date (YYYY-MM-DD): ")
-            description = input("Enter the description: ")
-            amount = float(input("Enter the amount: "))
-            add_transaction(date, description, amount)
-            print("Transaction added successfully!")
+            amount = input('Enter the amount: ')
+            transaction_type = input('Enter the transaction type (income/expense): ')
+            date = input('Enter the date (DD.MM.YYYY): ')
+            description = input('Enter the description (optional): ')
+            counterparty = input('Enter the counterparty (optional): ')
+            try:
+                result = add_transaction_manually(amount, transaction_type, date, description, counterparty)
+                print(result)
+            except ValueError as e:
+                print(f"Error: {e}")
         case '2':
-            print(view_transactions())
+            to_save = input('Do you want to save the data to an Excel file? (Y/n): ')
+            print(view_all_transactions(to_save))
         case '3':
-            year = int(input("Enter year (YYYY): "))
-            month = int(input("Enter month (MM): "))
-            print(get_transactions_by_month(year, month))
+            month = int(input('Enter the month (1-12): '))
+            to_save = input('Do you want to save the data to an Excel file? (Y/n): ')
+            try:
+                data = view_transaction_by_month(month, to_save)
+                print(data)
+            except ValueError as e:
+                print(f'Error: {e}')
         case '4':
-            print(*get_balance())
+            month = int(input('Enter the month (1-12): '))
+            try:
+                print(get_statistics_by_month(month))
+            except ValueError as e:
+                print(f'Error: {e}')
         case '5':
             break
         case _:
-            print("Invalid choice. Please select 1, 2, 3, 4 or 5.")
+            break

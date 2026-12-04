@@ -1,4 +1,4 @@
-from repository import (add_transaction_manually as add_transactions_manually_repo, 
+from repository import (add_transaction as add_transactions_repo, 
                         view_all_transactions as view_all_transactions_repo, 
                         view_transactions_by_month as view_transactions_by_month_repo,
                         get_statistics_by_month as get_statistics_by_month_repo)
@@ -7,7 +7,12 @@ from .transaction import TransactionType, Transaction
 from datetime import datetime
 
 
-def add_transaction_manually(amount, transaction_type, date, description=None, counterparty=None):
+def add_transactions_automatically(transactions: list):
+    for transaction in transactions:
+        add_transactions_repo(transaction)
+
+
+def add_transaction_manually(amount, transaction_type, date, description=None, counterparty=None, balance=None):
     try:
         amount = Decimal(amount)
     except InvalidOperation:
@@ -15,9 +20,8 @@ def add_transaction_manually(amount, transaction_type, date, description=None, c
     if not amount.is_finite():
         raise ValueError('Amount must be a finite number')
     if amount <= Decimal('0') or amount > Decimal('100000'):
-        raise ValueError('Amount must be greater than 0 and not exceed 1,000,000')
-    amount *= 100
-    amount = int(amount)                                                        #1
+        raise ValueError('Amount must be greater than 0 and not exceed 1,000,000')   #1
+                                                        
 
 
     try:
@@ -26,15 +30,14 @@ def add_transaction_manually(amount, transaction_type, date, description=None, c
         raise ValueError('Invalid transaction type')
 
     try:
-        date = datetime.strptime(date, '%d.%m.%Y').date()
+        date = datetime.strptime(date, '%d.%m.%Y')      #3
     except ValueError:
         raise ValueError('Invalid date. Expected format: DD.MM.YYYY')
+                                   
 
-    date = datetime.strftime(date, '%Y-%m-%d')                                   #3
+    transaction = Transaction(amount, TransactionType(transaction_type).value, date, balance, description, counterparty)
 
-    transaction = Transaction(amount, TransactionType(transaction_type).value, date, description, counterparty)
-
-    add_transactions_manually_repo(transaction)
+    add_transactions_repo(transaction)
     return 'Transaction added successfully'
 
 

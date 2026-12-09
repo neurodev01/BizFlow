@@ -37,7 +37,8 @@ def parse_statement(data):
                                   date=datetime.strptime(row["date"], '%d.%m.%Y %H:%M:%S'),    #01.12.2026 23:23:26
                                   balance=row["balance"],
                                   description=row['description'],
-                                  counterparty=row['counterparty']
+                                  counterparty=row['counterparty'],
+                                  source='mono_csv'
                                   )
 
         transactions_list.append(transaction)

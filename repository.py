@@ -3,7 +3,7 @@ from decimal import Decimal
 from transactions.transaction import Transaction
 from database import get_connection
 
-COLUMNS = ['id', 'amount', 'transaction_type', 'date', 'description', 'counterparty', 'balance']
+COLUMNS = ['id', 'amount', 'transaction_type', 'date', 'description', 'counterparty', 'balance', 'source']
 
 def _to_dataframe(rows):
     data = pd.DataFrame(rows, columns=COLUMNS)
@@ -13,17 +13,19 @@ def _to_dataframe(rows):
 
 def add_transaction(transaction: Transaction):
     transaction.amount = int(transaction.amount * Decimal('100'))
-    transaction.date.isoformat(sep=' ')
+    transaction.date = transaction.date.isoformat(sep=' ')
     transaction.balance = int(transaction.balance * Decimal('100')) if transaction.balance is not None else None
     with get_connection() as conn:
-        conn.execute('''INSERT INTO transactions(amount, transaction_type, date, description, counterparty, balance) 
-                        VALUES (?,?,?,?,?,?)''', 
-                        (transaction.amount, transaction.transaction_type, transaction.date, transaction.description, transaction.counterparty, transaction.balance))
+        conn.execute('''INSERT INTO transactions(amount, transaction_type, date, description, counterparty, balance, source, external_id) 
+                        VALUES (?,?,?,?,?,?,?,?)
+                        ON CONFLICT(source, external_id) DO NOTHING''',
+                        (transaction.amount, transaction.transaction_type, transaction.date, transaction.description, 
+                         transaction.counterparty, transaction.balance, transaction.source, transaction.external_id))
 
 
 def view_all_transactions(to_save):
     with get_connection() as conn:
-        cursor = conn.execute('SELECT * FROM transactions')
+        cursor = conn.execute(f'SELECT {", ".join(COLUMNS)} FROM transactions')
         rows = cursor.fetchall()
         data = _to_dataframe(rows)
         if to_save:
@@ -33,7 +35,7 @@ def view_all_transactions(to_save):
 
 def view_transactions_by_month(month, to_save, year='2026'):
     with get_connection() as conn:
-        cursor = conn.execute('''SELECT * FROM transactions
+        cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
                                  WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?''',
                                  (str(year), f'{month:02d}'))
         rows = cursor.fetchall()

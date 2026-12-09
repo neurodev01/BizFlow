@@ -10,10 +10,14 @@ def init_database():
         conn.execute('''
         CREATE TABLE IF NOT EXISTS transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            amount INTEGER NOT NULL,
-            transaction_type TEXT NOT NULL,
-            date TEXT NOT NULL,              -- 'YYYY-MM-DD'
+            amount INTEGER NOT NULL,           -- копійки
+            transaction_type TEXT NOT NULL,    -- 'income' / 'expense'
+            date TEXT NOT NULL,                -- 'YYYY-MM-DD HH:MM:SS'
             description TEXT,
-            counterparty TEXT
+            counterparty TEXT,
+            balance INTEGER,                   -- копійки
+            source TEXT NOT NULL,
+            external_id TEXT NOT NULL,
+            UNIQUE(source, external_id)
         )
         ''')

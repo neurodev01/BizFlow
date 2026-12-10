@@ -17,6 +17,9 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Personal docs
+# Personal
 /docs/
 /data/
+/test_data/
+*.ipynb
+.ipynb_checkpoints/

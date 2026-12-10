@@ -1,9 +1,9 @@
 import sqlite3
 
-db = 'entrepreneurship.db'
+DB = 'entrepreneurship.db'
 
 def get_connection():
-    return sqlite3.connect(db)
+    return sqlite3.connect(DB)
 
 def init_database():
     with get_connection() as conn:

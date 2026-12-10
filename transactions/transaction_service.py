@@ -5,12 +5,19 @@ from repository import (add_transaction as add_transactions_repo,
 from decimal import Decimal, InvalidOperation
 from .transaction import TransactionType, Transaction
 from datetime import datetime
+from database import get_connection
 
 
 def add_transactions_automatically(transactions: list):
-    for transaction in transactions:
-        add_transactions_repo(transaction)
-
+    added_count = 0
+    duplicate_count = 0
+    with get_connection() as conn:
+        for transaction in transactions:
+            if add_transactions_repo(conn, transaction):
+                added_count += 1
+            else:
+                duplicate_count += 1
+    return added_count, duplicate_count
 
 def add_transaction_manually(amount, transaction_type, date, description=None, counterparty=None, balance=None):
     try:

@@ -11,16 +11,17 @@ def _to_dataframe(rows):
         data[col] = pd.to_numeric(data[col]) / 100
     return data
 
-def add_transaction(transaction: Transaction):
-    transaction.amount = int(transaction.amount * Decimal('100'))
-    transaction.date = transaction.date.isoformat(sep=' ')
-    transaction.balance = int(transaction.balance * Decimal('100')) if transaction.balance is not None else None
-    with get_connection() as conn:
-        conn.execute('''INSERT INTO transactions(amount, transaction_type, date, description, counterparty, balance, source, external_id) 
-                        VALUES (?,?,?,?,?,?,?,?)
-                        ON CONFLICT(source, external_id) DO NOTHING''',
-                        (transaction.amount, transaction.transaction_type, transaction.date, transaction.description, 
-                         transaction.counterparty, transaction.balance, transaction.source, transaction.external_id))
+def add_transaction(conn, transaction: Transaction):
+    amount = int(transaction.amount * Decimal('100'))
+    date = transaction.date.isoformat(sep=' ', timespec='seconds')
+    balance = int(transaction.balance * Decimal('100')) if transaction.balance is not None else None
+    cursor = conn.execute('''INSERT INTO transactions(amount, transaction_type, date, description, counterparty, balance, source, external_id) 
+                    VALUES (?,?,?,?,?,?,?,?)
+                    ON CONFLICT(source, external_id) DO NOTHING''',
+                    (amount, transaction.transaction_type, date, transaction.description, 
+                    transaction.counterparty, balance, transaction.source, transaction.external_id))
+    return cursor.rowcount == 1
+    
 
 
 def view_all_transactions(to_save):

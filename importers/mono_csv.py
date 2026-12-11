@@ -3,7 +3,6 @@ from transactions.transaction import Transaction
 from decimal import Decimal
 from datetime import datetime
 
-data = 'test_data/test_csv.csv'
 
 def parse_statement(data):
     df = pd.read_csv(data, na_values=["—"],

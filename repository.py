@@ -34,7 +34,7 @@ def view_all_transactions(to_save):
         return data
 
 
-def view_transactions_by_month(month, to_save, year='2026'):
+def view_transactions_by_month(month, to_save, year=2026):
     with get_connection() as conn:
         cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
                                  WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?''',

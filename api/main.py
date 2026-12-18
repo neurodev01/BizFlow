@@ -1,18 +1,52 @@
 from decimal import InvalidOperation
-from fastapi import FastAPI, UploadFile, HTTPException
+from fastapi import FastAPI, UploadFile, HTTPException, Response, Request
 from importers.import_service import choose_importer
-from transactions.transaction_service import add_transactions_automatically, view_all_transactions, view_transaction_by_month, get_statistics_by_month
+from transactions.transaction_service import add_transactions_automatically, view_transactions, get_statistics
 from pydantic import BaseModel
 from io import BytesIO
-from fastapi import Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from datetime import datetime
+from typing import Literal
+from fastapi.middleware.cors import CORSMiddleware
 
 
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition"],
+)
+
 class ImportResponse(BaseModel):
     added_count: int
     duplicate_count: int
 
+class StatisticsResponse(BaseModel):
+    month: int | None
+    year: int | None
+    income: float | None
+
+class TransactionOut(BaseModel):
+    date: datetime
+    amount: float
+    transaction_type: Literal["income", "expense"]
+    description: str | None
+    counterparty: str | None
+    balance: float | None
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    errors = [
+        {"field": ".".join(str(p) for p in err["loc"][1:]), "type": err["type"]}
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Invalid request parameters", "errors": errors},
+    )
 
 @app.post("/imports", response_model=ImportResponse)
 def import_statement(file: UploadFile, source: str ='mono'):
@@ -24,19 +58,29 @@ def import_statement(file: UploadFile, source: str ='mono'):
     except (ValueError, KeyError, InvalidOperation) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+@app.get("/transactions", response_model=list[TransactionOut])
+def get_transactions(year: int | None = None, month: int | None = None):
+    try:
+        df = view_transactions(year=year, month=month)
+        df = df.astype(object).where(df.notna(), None)
+        return df.to_dict(orient='records')
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/transactions/export")
-def export_transactions(month: int | None = None, year: int | None = None):
-    if year is None: year = datetime.now().year
-    if month is not None:
-        try:
-            df = view_transaction_by_month(month=month, to_save=False, year=year)
-        except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
-        filename = f"transactions_{year}_{month:02d}.xlsx"
-    else:
-        df = view_all_transactions(to_save=False)
-        filename = "transactions_all.xlsx"
+def export_transactions(year: int | None = None, month: int | None = None):
+    try:
+        df = view_transactions(year=year, month=month)
+        if month is None and year:
+            filename = f"transactions_{year}.xlsx"
+        elif not month and not year:
+            filename = "all_transactions.xlsx"
+        else:
+            filename = f"transactions_{year}_{month:02d}.xlsx"
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+        
     if df.empty:
         raise HTTPException(status_code=404, detail="No transactions for this period")
     buffer = BytesIO()
@@ -47,11 +91,10 @@ def export_transactions(month: int | None = None, year: int | None = None):
             headers={"Content-Disposition": f'attachment; filename="{filename}"'},
         )
 
-@app.get("/statistics")
-def get_statistics(month: int, year: int | None = None):
-    if year is None: year = datetime.now().year
+@app.get("/statistics", response_model=StatisticsResponse)
+def fetch_statistics(year: int | None = None, month: int | None = None):
     try:
-        income = get_statistics_by_month(month, year)
-        return {"month": month, "year": year, "income": income}
+        income = get_statistics(month=month, year=year)
+        return StatisticsResponse(month=month, year=year, income=income)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from datetime import datetime
 from typing import Literal
 from fastapi.middleware.cors import CORSMiddleware
+from excel_formatters.formatter_service import get_excel_formatter
 
 
 app = FastAPI()
@@ -73,23 +74,27 @@ def export_transactions(year: int | None = None, month: int | None = None):
         df = view_transactions(year=year, month=month)
         if month is None and year:
             filename = f"transactions_{year}.xlsx"
+            period = f"{year}"
         elif not month and not year:
             filename = "all_transactions.xlsx"
+            period = ""
         else:
             filename = f"transactions_{year}_{month:02d}.xlsx"
+            period = f"{month:02d}.{year}"
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-        
+
     if df.empty:
         raise HTTPException(status_code=404, detail="No transactions for this period")
-    buffer = BytesIO()
-    df.to_excel(buffer, index=False)
+
+    formatter = get_excel_formatter(bank='mono')
+    content = formatter(df, period=period)
     return Response(
-            content=buffer.getvalue(),
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-        )
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 @app.get("/statistics", response_model=StatisticsResponse)
 def fetch_statistics(year: int | None = None, month: int | None = None):

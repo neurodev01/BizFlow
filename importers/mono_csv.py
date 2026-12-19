@@ -7,7 +7,12 @@ from datetime import datetime
 def parse_statement(data):
     df = pd.read_csv(data, na_values=["—"],
                  dtype={"Сума операції": str, "Залишок після операції": str})
-    
+    REQUIRED = ['Дата операції', 'Деталі операції', 'Контрагент',
+            'Сума операції', 'Залишок після операції']
+
+    missing = [c for c in REQUIRED if c not in df.columns]
+    if missing:
+        raise ValueError(f"Це не виписка monobank: немає колонок {', '.join(missing)}")
     df = df[['Дата операції','Деталі операції', 'Контрагент', "Сума операції", "Залишок після операції"]].copy()
     to_dec = lambda x: Decimal(x) if pd.notna(x) else None
     df['Сума операції'] = df['Сума операції'].map(to_dec)

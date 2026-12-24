@@ -46,19 +46,24 @@ def view_transactions(month=None, year=None):
 def get_statistics(month=None, year=None):
     if not year and not month:
             with get_connection() as conn:
-                cursor = conn.execute('SELECT SUM(amount) FROM transactions WHERE transaction_type = "income"')
+                cursor = conn.execute('''
+                SELECT SUM(amount) FROM transactions 
+                WHERE transaction_type = "income"
+                AND to_exclude = 0''')
     else:
         with get_connection() as conn:
             if month is not None:
                         cursor = conn.execute('''SELECT SUM(amount) FROM transactions
                                                         WHERE transaction_type = 'income'
                                                         AND strftime('%Y', date) = ?
-                                                        AND strftime('%m', date) = ?''',
+                                                        AND strftime('%m', date) = ?
+                                                        AND to_exclude = 0''',
                                                     (str(year), f'{month:02d}'))
             else:
                 cursor = conn.execute('''SELECT SUM(amount) FROM transactions
                                                 WHERE transaction_type = 'income'
-                                                AND strftime('%Y', date) = ?''',
+                                                AND strftime('%Y', date) = ?
+                                                AND to_exclude = 0''',
                                             (str(year),))
     
     stats = cursor.fetchone()
@@ -66,6 +71,22 @@ def get_statistics(month=None, year=None):
     if stats and stats[0] is not None:
         return (Decimal(stats[0]) / Decimal('100')).quantize(Decimal('0.01'))
     return Decimal('0.00')
+
+def set_transaction_exclusion(transaction_id: int, to_exclude: bool, note: str = ''):
+    with get_connection() as conn:
+         cursor = conn.execute('''UPDATE transactions
+                         SET to_exclude = ?, note = COALESCE(?, note)
+                         WHERE id = ?''',
+                         (int(to_exclude), note, transaction_id))
+    return cursor.rowcount > 0
+
+def transaction_exists(transaction_id: int) -> bool:
+    with get_connection() as conn:
+        cursor = conn.execute(
+            "SELECT EXISTS(SELECT 1 FROM transactions WHERE id = ?)",
+            (transaction_id,),
+        )
+        return bool(cursor.fetchone()[0])
 
 def delete_all():
     with get_connection() as conn:

@@ -1,6 +1,8 @@
 from repository import (add_transaction as add_transactions_repo, 
                         view_transactions as view_transactions_repo,
-                        get_statistics as get_statistics_repo)
+                        get_statistics as get_statistics_repo,
+                        set_transaction_exclusion as set_transaction_exclusion_repo,
+                        transaction_exists)
 from decimal import Decimal, InvalidOperation
 from .transaction import TransactionType, Transaction
 from datetime import datetime
@@ -69,3 +71,10 @@ def get_statistics(month=None, year=None):
     if year is not None and (year < 1900 or year > datetime.now().year):
         raise ValueError('Give a real year')
     return get_statistics_repo(month=month, year=year)
+
+def set_transaction_exclusion(transaction_id: int, note: str, to_exclude: bool):
+    if not isinstance(to_exclude, bool):
+        raise TypeError("Value of exclusion marker must be a boolean")
+    if not transaction_exists(transaction_id=transaction_id):
+        raise LookupError(f"There is no transaction with this id: {transaction_id}")
+    return set_transaction_exclusion_repo(transaction_id=transaction_id, note=note, to_exclude=to_exclude)

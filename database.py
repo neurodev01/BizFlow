@@ -18,6 +18,8 @@ def init_database():
             balance INTEGER,                   -- копійки
             source TEXT NOT NULL,
             external_id TEXT NOT NULL,
+            to_exclude INTEGER NOT NULL DEFAULT 0,  -- 0 враховувати, 1 ні
+            note TEXT NOT NULL DEFAULT '',
             UNIQUE(source, external_id)
         )
         ''')

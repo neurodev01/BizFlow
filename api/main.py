@@ -3,8 +3,7 @@ from fastapi import FastAPI, UploadFile, HTTPException, Response, Request
 from importers.import_service import choose_importer
 from transactions.transaction_service import (add_transactions_automatically, view_transactions,
                                             get_statistics, set_transaction_exclusion)
-from pydantic import BaseModel
-from io import BytesIO
+from pydantic import BaseModel, Field
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from datetime import datetime
@@ -39,16 +38,19 @@ class StatisticsResponse(BaseModel):
     income: float | None
 
 class TransactionOut(BaseModel):
+    id: int
     date: datetime
     amount: float
     transaction_type: Literal["income", "expense"]
     description: str | None
     counterparty: str | None
     balance: float | None
+    to_exclude: int
+    note: str | None
 
 class ExclusionUpdate(BaseModel):
     to_exclude: bool
-    note: str | None = None
+    note: str | None = Field(default=None, examples=['Помилковий переказ'])
 
 @app.exception_handler(RequestValidationError)
 async def validation_error_handler(request: Request, exc: RequestValidationError):
@@ -72,18 +74,19 @@ def import_statement(file: UploadFile, source: str ='mono'):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/transactions", response_model=list[TransactionOut])
-def get_transactions(year: int | None = None, month: int | None = None):
+def get_transactions(year: int | None = None, month: int | None = None, with_expences: bool = False):
     try:
-        df = view_transactions(year=year, month=month)
+        df = view_transactions(year=year, month=month, with_expences=with_expences)
         df = df.astype(object).where(df.notna(), None)
         return df.to_dict(orient='records')
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/transactions/export")
-def export_transactions(year: int | None = None, month: int | None = None):
+def export_transactions(year: int | None = None, month: int | None = None, 
+                        with_expences: bool = False):
     try:
-        df = view_transactions(year=year, month=month)
+        df = view_transactions(year=year, month=month, with_expences=with_expences)
         if month is None and year:
             filename = f"transactions_{year}.xlsx"
             period = f"{year}"

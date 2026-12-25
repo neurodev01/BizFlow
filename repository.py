@@ -3,7 +3,7 @@ from decimal import Decimal
 from transactions.transaction import Transaction
 from database import get_connection
 
-COLUMNS = ['amount', 'transaction_type', 'date', 'description', 'counterparty', 'balance', 'source']
+COLUMNS = ['id', 'amount', 'transaction_type', 'date', 'description', 'counterparty', 'balance', 'source', 'to_exclude', 'note']
 
 def _to_dataframe(rows):
     data = pd.DataFrame(rows, columns=COLUMNS)
@@ -23,19 +23,23 @@ def add_transaction(conn, transaction: Transaction):
     return cursor.rowcount == 1
     
 
-def view_transactions(month=None, year=None):
+def view_transactions(month=None, year=None, with_expences=False):
     if not year and not month:
+        without_expences_case = 'WHERE transaction_type = "income"' if not with_expences else ''
         with get_connection() as conn:
-            cursor = conn.execute(f'SELECT {", ".join(COLUMNS)} FROM transactions')
+            cursor = conn.execute(f'SELECT {", ".join(COLUMNS)} FROM transactions {without_expences_case}')
     else:
+        without_expences_case = 'AND transaction_type = "income"' if not with_expences else ''
         with get_connection() as conn:
             if month is not None:
-                        cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
-                                                WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?''',
+                cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
+                                                WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?
+                                                {without_expences_case}''',
                                                 (str(year), f'{month:02d}'))
             else:
                 cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
-                                        WHERE strftime('%Y', date) = ?''',
+                                        WHERE strftime('%Y', date) = ?
+                                        {without_expences_case}''',
                                         (str(year),))
 
     rows = cursor.fetchall()

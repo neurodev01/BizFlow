@@ -48,7 +48,7 @@ def add_transaction_manually(amount, transaction_type, date, description=None, c
     add_transactions_repo(transaction)
     return 'Transaction added successfully'
 
-def view_transactions(month=None, year=None):
+def view_transactions(month=None, year=None, with_expences=False):
     if month is not None and month not in [1,2,3,4,5,6,7,8,9,10,11,12]:
         raise ValueError('Month must be between 1 and 12')
 
@@ -58,7 +58,7 @@ def view_transactions(month=None, year=None):
     if year is not None and (year < 1900 or year > datetime.now().year):
         raise ValueError('Give a real year')
 
-    return view_transactions_repo(month=month, year=year)
+    return view_transactions_repo(month=month, year=year, with_expences=with_expences)
 
 
 def get_statistics(month=None, year=None):

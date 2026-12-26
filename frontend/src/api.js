@@ -34,8 +34,10 @@ export async function importStatement(file, source = "mono") {
   return res.json();
 }
 
-export async function getTransactions(year, month) {
-  const res = await request(`/transactions${qs({ year, month })}`);
+export async function getTransactions(year, month, transactionType) {
+  const res = await request(
+    `/transactions${qs({ year, month, transaction_type: transactionType })}`
+  );
   return res.json();
 }
 
@@ -44,8 +46,10 @@ export async function getStatistics(year, month) {
   return res.json();
 }
 
-export async function downloadExport(year, month) {
-  const res = await request(`/transactions/export${qs({ year, month })}`);
+export async function downloadExport(year, month, transactionType) {
+  const res = await request(
+    `/transactions/export${qs({ year, month, transaction_type: transactionType })}`
+  );
   const blob = await res.blob();
   const match = /filename="?([^";]+)"?/.exec(res.headers.get("Content-Disposition") || "");
   const filename = match ? match[1] : "transactions.xlsx";
@@ -55,4 +59,13 @@ export async function downloadExport(year, month) {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export async function setExclusion(id, toExclude, note) {
+  const res = await request(`/transactions/${id}/exclusion`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to_exclude: toExclude, note }),
+  });
+  return res.json();
 }

@@ -23,25 +23,27 @@ def add_transaction(conn, transaction: Transaction):
     return cursor.rowcount == 1
     
 
-def view_transactions(month=None, year=None, with_expences=False):
-    if not year and not month:
-        without_expences_case = 'WHERE transaction_type = "income"' if not with_expences else ''
-        with get_connection() as conn:
-            cursor = conn.execute(f'SELECT {", ".join(COLUMNS)} FROM transactions {without_expences_case}')
-    else:
-        without_expences_case = 'AND transaction_type = "income"' if not with_expences else ''
-        with get_connection() as conn:
-            if month is not None:
-                cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
-                                                WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?
-                                                {without_expences_case}''',
-                                                (str(year), f'{month:02d}'))
-            else:
-                cursor = conn.execute(f'''SELECT {", ".join(COLUMNS)} FROM transactions
-                                        WHERE strftime('%Y', date) = ?
-                                        {without_expences_case}''',
-                                        (str(year),))
+def view_transactions(month=None, year=None, transaction_type=None):
+    conditions = []
+    params = []
 
+    if year is not None:
+        conditions.append("strftime('%Y', date) = ?")
+        params.append(str(year))
+    if month is not None:
+        conditions.append("strftime('%m', date) = ?")
+        params.append(f'{month:02d}')
+    if transaction_type is not None:
+        conditions.append("transaction_type = ?")
+        params.append(transaction_type)
+
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+    with get_connection() as conn:
+        cursor = conn.execute(
+            f'SELECT {", ".join(COLUMNS)} FROM transactions {where} ORDER BY date DESC',
+            params,
+        )
     rows = cursor.fetchall()
     data = _to_dataframe(rows)
     return data
@@ -51,30 +53,34 @@ def get_statistics(month=None, year=None):
     if not year and not month:
             with get_connection() as conn:
                 cursor = conn.execute('''
-                SELECT SUM(amount) FROM transactions 
-                WHERE transaction_type = "income"
-                AND to_exclude = 0''')
+                SELECT transaction_type, SUM(amount)
+                FROM transactions 
+                WHERE to_exclude = 0
+                GROUP BY transaction_type''')
     else:
         with get_connection() as conn:
             if month is not None:
-                        cursor = conn.execute('''SELECT SUM(amount) FROM transactions
-                                                        WHERE transaction_type = 'income'
-                                                        AND strftime('%Y', date) = ?
-                                                        AND strftime('%m', date) = ?
-                                                        AND to_exclude = 0''',
-                                                    (str(year), f'{month:02d}'))
+                        cursor = conn.execute('''SELECT transaction_type, SUM(amount)
+                                                FROM transactions
+                                                WHERE strftime('%Y', date) = ?
+                                                AND strftime('%m', date) = ?
+                                                AND to_exclude = 0
+                                                GROUP BY transaction_type''',
+                                                (str(year), f'{month:02d}'))
             else:
-                cursor = conn.execute('''SELECT SUM(amount) FROM transactions
-                                                WHERE transaction_type = 'income'
-                                                AND strftime('%Y', date) = ?
-                                                AND to_exclude = 0''',
-                                            (str(year),))
+                cursor = conn.execute('''SELECT transaction_type, SUM(amount)
+                                        FROM transactions
+                                        WHERE strftime('%Y', date) = ?
+                                        AND to_exclude = 0
+                                        GROUP BY transaction_type''',
+                                        (str(year),))
     
-    stats = cursor.fetchone()
+    totals = dict(cursor.fetchall())
 
-    if stats and stats[0] is not None:
-        return (Decimal(stats[0]) / Decimal('100')).quantize(Decimal('0.01'))
-    return Decimal('0.00')
+    def to_uah(kop):
+        return (Decimal(kop or 0) / Decimal('100')).quantize(Decimal('0.01'))
+
+    return to_uah(totals.get('income')), to_uah(totals.get('expense'))
 
 def set_transaction_exclusion(transaction_id: int, to_exclude: bool, note: str = ''):
     with get_connection() as conn:

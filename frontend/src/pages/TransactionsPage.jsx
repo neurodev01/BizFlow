@@ -1,21 +1,30 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import PeriodPicker from "../components/PeriodPicker";
-import { getTransactions, getStatistics, downloadExport } from "../api";
+import { getTransactions, getStatistics, downloadExport, setExclusion } from "../api";
 import { money, dateTime } from "../format";
+
+const VIEWS = [
+  { id: "", label: "Усе" },
+  { id: "income", label: "Тільки дохід" },
+  { id: "expense", label: "Тільки витрати" },
+];
 
 export default function TransactionsPage() {
   const [period, setPeriod] = useState({ year: String(new Date().getFullYear()), month: "" });
+  const [view, setView] = useState("");
   const [rows, setRows] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+  const [editing, setEditing] = useState(null);
 
   useEffect(() => {
     let ignore = false;
     setLoading(true);
     setError("");
     Promise.all([
-      getTransactions(period.year, period.month),
+      getTransactions(period.year, period.month, view),
       getStatistics(period.year, period.month),
     ])
       .then(([data, statistics]) => {
@@ -33,26 +42,57 @@ export default function TransactionsPage() {
         if (!ignore) setLoading(false);
       });
     return () => { ignore = true; };
-  }, [period]);
+  }, [period, view, reload]);
 
   async function handleDownload() {
     try {
-      await downloadExport(period.year, period.month);
+      await downloadExport(period.year, period.month, view);
     } catch (e) {
       setError(e.message);
     }
   }
 
-  // Витрати считаем в копейках, чтобы не копить ошибки округления
-  const expenseKop = rows
-    .filter((t) => t.transaction_type === "expense")
-    .reduce((sum, t) => sum + Math.round(t.amount * 100), 0);
+  function toggleEditor(t) {
+    if (editing?.id === t.id) {
+      setEditing(null);
+    } else {
+      setEditing({ id: t.id, to_exclude: true, note: t.note ?? "" });
+    }
+  }
+
+  async function saveEditor() {
+    try {
+      await setExclusion(editing.id, editing.to_exclude, editing.note.trim() || null);
+      setEditing(null);
+      setReload((n) => n + 1);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
+  const showIncome = view !== "expense";
+  const showExpense = view !== "income";
   const hasData = stats !== null;
+  const countedRows = rows.filter((t) => !t.to_exclude).length;
 
   return (
     <div>
       <div className="toolbar">
         <PeriodPicker period={period} onChange={setPeriod} />
+        <div className="field">
+          <span className="field-label">Показувати</span>
+          <div className="seg">
+            {VIEWS.map((v) => (
+              <button
+                key={v.id}
+                className={view === v.id ? "on" : ""}
+                onClick={() => setView(v.id)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="spacer" />
         <span className="status">{loading ? "Завантаження…" : ""}</span>
         <button className="btn" onClick={handleDownload} disabled={!period.year}>
@@ -64,17 +104,21 @@ export default function TransactionsPage() {
 
       <div className={loading ? "dim" : ""}>
         <section className="stats">
-          <div className="stat">
-            <span className="stat-label">Дохід</span>
-            <span className="stat-value income">{hasData ? money(stats.income) : "—"}</span>
-          </div>
-          <div className="stat">
-            <span className="stat-label">Витрати</span>
-            <span className="stat-value expense">{hasData ? money(expenseKop / 100) : "—"}</span>
-          </div>
+          {showIncome && (
+            <div className="stat">
+              <span className="stat-label">Дохід</span>
+              <span className="stat-value income">{hasData ? money(stats.income) : "—"}</span>
+            </div>
+          )}
+          {showExpense && (
+            <div className="stat">
+              <span className="stat-label">Витрати</span>
+              <span className="stat-value expense">{hasData ? money(stats.expense) : "—"}</span>
+            </div>
+          )}
           <div className="stat">
             <span className="stat-label">Операцій</span>
-            <span className="stat-value">{hasData ? rows.length : "—"}</span>
+            <span className="stat-value">{hasData ? countedRows : "—"}</span>
           </div>
         </section>
 
@@ -92,21 +136,74 @@ export default function TransactionsPage() {
                   <th>Контрагент</th>
                   <th className="num">Сума</th>
                   <th className="num">Залишок</th>
+                  <th></th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((t) => (
-                  <tr key={t.id}>
-                    <td className="date">{dateTime(t.date)}</td>
-                    <td className="desc">{t.description ?? "—"}</td>
-                    <td>{t.counterparty ?? "—"}</td>
-                    <td className={`num ${t.transaction_type}`}>
-                      {t.transaction_type === "income" ? "+" : "−"}
-                      {money(t.amount)}
-                    </td>
-                    <td className="num">{money(t.balance)}</td>
-                  </tr>
-                ))}
+                {rows.map((t) => {
+                  const excluded = Boolean(t.to_exclude);
+                  const isEditing = editing?.id === t.id;
+                  return (
+                    <Fragment key={t.id}>
+                      <tr className={excluded ? "excluded has-note" : ""}>
+                        <td className="date">{dateTime(t.date)}</td>
+                        <td className="desc">{t.description ?? "—"}</td>
+                        <td>{t.counterparty ?? "—"}</td>
+                        <td className={`num ${t.transaction_type}`}>
+                          {t.transaction_type === "income" ? "+" : "−"}
+                          {money(t.amount)}
+                        </td>
+                        <td className="num">{money(t.balance)}</td>
+                        <td>
+                          <button className="row-btn" onClick={() => toggleEditor(t)}>
+                            {excluded ? "Змінити" : "Не враховувати"}
+                          </button>
+                        </td>
+                      </tr>
+
+                      {excluded && (
+                        <tr className="excluded note-row">
+                          <td colSpan={6}>
+                            <span className="badge">Не враховано</span>
+                            {t.note ?? ""}
+                          </td>
+                        </tr>
+                      )}
+
+                      {isEditing && (
+                        <tr className="editor">
+                          <td colSpan={6}>
+                            <div className="editor-box">
+                              <label className="check">
+                                <input
+                                  type="checkbox"
+                                  checked={editing.to_exclude}
+                                  onChange={(e) =>
+                                    setEditing({ ...editing, to_exclude: e.target.checked })
+                                  }
+                                />
+                                Не враховувати в доході та статистиці
+                              </label>
+                              <textarea
+                                rows={2}
+                                placeholder="Примітка, наприклад: помилковий переказ, повернено 16.12"
+                                value={editing.note}
+                                onChange={(e) => setEditing({ ...editing, note: e.target.value })}
+                              />
+                              <p className="hint">
+                                Якщо повернення відбулося в іншому кварталі, дохід залишається.
+                              </p>
+                              <div className="actions">
+                                <button className="btn" onClick={saveEditor}>Зберегти</button>
+                                <button className="btn" onClick={() => setEditing(null)}>Скасувати</button>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

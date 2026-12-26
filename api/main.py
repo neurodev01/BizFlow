@@ -36,6 +36,7 @@ class StatisticsResponse(BaseModel):
     month: int | None
     year: int | None
     income: float | None
+    expense: float | None   
 
 class TransactionOut(BaseModel):
     id: int
@@ -45,7 +46,7 @@ class TransactionOut(BaseModel):
     description: str | None
     counterparty: str | None
     balance: float | None
-    to_exclude: int
+    to_exclude: bool
     note: str | None
 
 class ExclusionUpdate(BaseModel):
@@ -74,9 +75,10 @@ def import_statement(file: UploadFile, source: str ='mono'):
         raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/transactions", response_model=list[TransactionOut])
-def get_transactions(year: int | None = None, month: int | None = None, with_expences: bool = False):
+def get_transactions(year: int | None = None, month: int | None = None, 
+                     transaction_type: Literal["income", "expense"] | None = None):
     try:
-        df = view_transactions(year=year, month=month, with_expences=with_expences)
+        df = view_transactions(year=year, month=month, transaction_type=transaction_type)
         df = df.astype(object).where(df.notna(), None)
         return df.to_dict(orient='records')
     except ValueError as e:
@@ -84,9 +86,9 @@ def get_transactions(year: int | None = None, month: int | None = None, with_exp
 
 @app.get("/transactions/export")
 def export_transactions(year: int | None = None, month: int | None = None, 
-                        with_expences: bool = False):
+                        transaction_type: Literal["income", "expense"] | None = None):
     try:
-        df = view_transactions(year=year, month=month, with_expences=with_expences)
+        df = view_transactions(year=year, month=month, transaction_type=transaction_type)
         if month is None and year:
             filename = f"transactions_{year}.xlsx"
             period = f"{year}"
@@ -114,12 +116,12 @@ def export_transactions(year: int | None = None, month: int | None = None,
 @app.get("/statistics", response_model=StatisticsResponse)
 def fetch_statistics(year: int | None = None, month: int | None = None):
     try:
-        income = get_statistics(month=month, year=year)
-        return StatisticsResponse(month=month, year=year, income=income)
+        income, expense = get_statistics(month=month, year=year)
+        return StatisticsResponse(month=month, year=year, income=income, expense=expense)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-@app.patch('/transaction/{transaction_id}/exclusion')
+@app.patch('/transactions/{transaction_id}/exclusion')
 def set_exclusion(transaction_id: int, data: ExclusionUpdate):
     try:
         set_transaction_exclusion(transaction_id=transaction_id, note=data.note, to_exclude=data.to_exclude)

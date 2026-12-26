@@ -8,7 +8,6 @@ from .transaction import TransactionType, Transaction
 from datetime import datetime
 from database import get_connection
 
-
 def add_transactions_automatically(transactions: list):
     added_count = 0
     duplicate_count = 0
@@ -48,7 +47,7 @@ def add_transaction_manually(amount, transaction_type, date, description=None, c
     add_transactions_repo(transaction)
     return 'Transaction added successfully'
 
-def view_transactions(month=None, year=None, with_expences=False):
+def view_transactions(month=None, year=None, transaction_type=None):
     if month is not None and month not in [1,2,3,4,5,6,7,8,9,10,11,12]:
         raise ValueError('Month must be between 1 and 12')
 
@@ -58,7 +57,10 @@ def view_transactions(month=None, year=None, with_expences=False):
     if year is not None and (year < 1900 or year > datetime.now().year):
         raise ValueError('Give a real year')
 
-    return view_transactions_repo(month=month, year=year, with_expences=with_expences)
+    if transaction_type and transaction_type not in ('income','expense'):
+        raise ValueError('Transaction type must be income or expense')
+
+    return view_transactions_repo(month=month, year=year, transaction_type=transaction_type)
 
 
 def get_statistics(month=None, year=None):

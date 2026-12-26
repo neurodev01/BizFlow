@@ -95,7 +95,7 @@ export default function TransactionsPage() {
         </div>
         <div className="spacer" />
         <span className="status">{loading ? "Завантаження…" : ""}</span>
-        <button className="btn" onClick={handleDownload} disabled={!period.year}>
+        <button className="btn" onClick={handleDownload}>
           Завантажити Excel
         </button>
       </div>
@@ -136,7 +136,7 @@ export default function TransactionsPage() {
                   <th>Контрагент</th>
                   <th className="num">Сума</th>
                   <th className="num">Залишок</th>
-                  <th></th>
+                  <th className="act"></th>
                 </tr>
               </thead>
               <tbody>
@@ -148,13 +148,13 @@ export default function TransactionsPage() {
                       <tr className={excluded ? "excluded has-note" : ""}>
                         <td className="date">{dateTime(t.date)}</td>
                         <td className="desc">{t.description ?? "—"}</td>
-                        <td>{t.counterparty ?? "—"}</td>
+                        <td className="cp">{t.counterparty ?? "—"}</td>
                         <td className={`num ${t.transaction_type}`}>
                           {t.transaction_type === "income" ? "+" : "−"}
                           {money(t.amount)}
                         </td>
                         <td className="num">{money(t.balance)}</td>
-                        <td>
+                        <td className="act">
                           <button className="row-btn" onClick={() => toggleEditor(t)}>
                             {excluded ? "Змінити" : "Не враховувати"}
                           </button>

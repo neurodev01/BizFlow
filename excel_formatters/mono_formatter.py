@@ -60,7 +60,7 @@ def mono_format(
             elif type_cell.value == "income":
                 type_cell.fill, type_cell.font = green_fill, green_font
 
-            ws.cell(row=r, column=date_idx).number_format = "DD.MM.YYYY HH:MM"
+            ws.cell(row=r, column=date_idx).number_format = "dd.mm.yyyy hh:mm"
 
         for i, col in enumerate(cols, start=1):
             max_len = max([len(str(col))] + [len(str(v)) for v in df[col].head(500)])
@@ -71,7 +71,11 @@ def mono_format(
         a_l, t_l = L(amount_idx), L(type_idx)
         last = len(df) + 1
 
-        income_formula = f'=SUMIFS({a_l}2:{a_l}{last},{t_l}2:{t_l}{last},"income")'
+        criteria = f'{t_l}2:{t_l}{last},"income"'
+        if "to_exclude" in cols:
+            e_l = L(cols.index("to_exclude") + 1)
+            criteria += f',{e_l}2:{e_l}{last},0'
+        income_formula = f'=SUMIFS({a_l}2:{a_l}{last},{criteria})'
         income_title = f"ДОХІД ЗА {period}" if period else "ДОХІД"
 
         blocks = [

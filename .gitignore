@@ -23,3 +23,14 @@ Thumbs.db
 /test_data/
 *.ipynb
 .ipynb_checkpoints/
+
+# front
+dist/
+node_modules/
+# front
+dist/
+dist-ssr/
+node_modules/
+*.local
+logs/
+*.log

@@ -111,3 +111,4 @@ frontend/               React + Vite interface
 
 ### Excel export 
 ![alt text](images_readme\image-2.png)
+![alt text](images_readme/image-1.png)
